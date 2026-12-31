@@ -1,0 +1,36 @@
+# Starts the web interface and the API.
+# VMware itself runs on the Windows host and is reached through the host agent.
+services:
+  backend:
+    build:
+      context: .
+      target: backend
+    environment:
+      AGENT_URL: http://host.docker.internal:${AGENT_PORT:-8765}
+      AGENT_TOKEN: ${AGENT_TOKEN:?Run setup.ps1 first to create the .env file}
+      MAX_CPU: ${MAX_CPU:-8}
+      MAX_MEMORY_MB: ${MAX_MEMORY_MB:-8192}
+      MAX_DISK_GB: ${MAX_DISK_GB:-200}
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+    ports:
+      # 127.0.0.1: only this computer can open the platform.
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Not started by "docker compose up"; see README, "Automated tests".
+  tests:
+    build:
+      context: .
+      target: tests
+    profiles: ["test"]
+
+# No volume is needed: VMware is the single source of truth, nothing is stored
+# in the containers.
